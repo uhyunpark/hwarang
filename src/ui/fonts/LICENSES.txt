@@ -1,0 +1,6 @@
+All fonts here are licensed under the SIL Open Font License 1.1 (full texts: OFL-*.txt).
+Source: github.com/google/fonts (ofl/). Subset to woff2 with fontTools; outlines are unmodified.
+
+EastSeaDokdo.woff2          East Sea Dokdo      Hangul KS X 1001 + Latin    display brush
+GowunBatang-*.woff2         Gowun Batang        Hangul KS X 1001 + Latin    text
+YujiBoku-hanja.woff2        Yuji Boku           about 170 hanja used by the game (not the full set)
