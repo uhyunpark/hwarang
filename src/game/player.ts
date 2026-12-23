@@ -1,5 +1,6 @@
 import type { CharacterRig, Wind } from '../contracts'
 import { PLAYER, PLAYER_COMBO } from './data'
+import type { Enemy } from './enemy'
 import { angDiff, Fighter } from './fighter'
 import type { Game } from './game'
 
@@ -8,6 +9,7 @@ export class Player extends Fighter {
   combo = 0
   sinceAttack = 9
   guardT = 9                  // seconds since guard was pressed
+  private mashT = 9           // seconds since the last press that has not earned a deflect
   private deflectSpan: number = PLAYER.deflectWindow
   private side = false
   private staggerFor = 1.5
@@ -27,7 +29,7 @@ export class Player extends Fighter {
   reset() { this.hp = this.maxHp; this.posture = 0; this.heals = PLAYER.heals; this.toFree() }
   toFree() { this.set('free'); this.rig.hold('locomotion') }
 
-  onDeflect() { this.rig.oneShot((this.side = !this.side) ? 'deflectL' : 'deflectR', 0.22); this.guardT = Math.min(this.guardT, 0.05) }
+  onDeflect() { this.rig.oneShot((this.side = !this.side) ? 'deflectL' : 'deflectR', 0.22); this.guardT = Math.min(this.guardT, 0.05); this.mashT = 9 }
   onBlock() { this.rig.oneShot('blockHit', 0.25) }
   onHit(heavy: boolean) { this.set('hit'); this.rig.oneShot('hit', heavy ? 0.55 : 0.38); this.staggerFor = heavy ? 0.5 : 0.34 }
   onRecoil() { this.set('recoil'); this.rig.oneShot('recoil', 0.42) }
@@ -35,7 +37,7 @@ export class Player extends Fighter {
 
   tick(dt: number, wind: Wind) {
     const inp = this.g.input
-    this.guardT += dt; this.sinceAttack += dt
+    this.guardT += dt; this.mashT += dt; this.sinceAttack += dt
     this.pickTarget()
     const [mx, mz] = this.state === 'script' ? [0, 0] : inp.move()
     const moving = mx !== 0 || mz !== 0
@@ -48,7 +50,7 @@ export class Player extends Fighter {
         if (this.target) this.turn(this.yawTo(this.target), 16, dt)
         else if (moving) this.turn(Math.atan2(mx, mz), 12, dt)
         if (this.act(mx, mz)) break
-        if (guarding && !inp.isHeld('guard') && this.guardT > 0.16) this.toFree()
+        if (guarding && !inp.isHeld('guard') && this.guardT > PLAYER.deflectWindow) this.toFree()
         break
       }
       case 'attack': {
@@ -57,7 +59,7 @@ export class Player extends Fighter {
         this.lunge(this.target)
         // Early wind-up and recovery can be cancelled: defence always answers.
         if (this.t < a.windup * 0.6 || this.strikeT > a.active + 0.02) {
-          if (inp.isHeld('guard') && inp.take('guard')) { this.startGuard(); break }
+          if (inp.take('guard')) { this.startGuard(); break }
           if (inp.take('dodge')) { this.startDodge(mx, mz); break }
         }
         if (this.strikeT > a.active + a.recovery * 0.3 && this.combo < PLAYER_COMBO.length && inp.take('attack')) { this.swing(); break }
@@ -101,6 +103,8 @@ export class Player extends Fighter {
       this.swing(); return true
     }
     if (this.heals > 0 && this.hp < this.maxHp && inp.take('heal')) { this.set('heal'); this.healed = false; this.rig.oneShot('heal', 0.95); return true }
+    // Button still down after a cut, roll or hit: the guard comes back up as a plain block.
+    if (this.state === 'free' && inp.isHeld('guard')) { this.set('guard'); this.rig.hold('block'); return true }
     return false
   }
 
@@ -114,13 +118,16 @@ export class Player extends Fighter {
   }
 
   private startGuard() {
-    // Mashing shrinks the window; a calm press gets all of it.
-    this.deflectSpan = this.guardT < 0.32 ? 0.09 : PLAYER.deflectWindow
-    this.guardT = 0; this.set('guard'); this.rig.hold('block', 0.05)
+    // Mashing collapses the window; a calm press, or one right after a deflect, gets all of it.
+    this.deflectSpan = this.mashT < 0.32 ? Math.max(0, this.mashT - 0.1) * 0.4 : PLAYER.deflectWindow
+    this.guardT = this.mashT = 0; this.set('guard'); this.rig.hold('block', 0.05)
   }
 
   private startDodge(mx: number, mz: number) {
-    if (!mx && !mz) { mx = -Math.sin(this.yaw); mz = -Math.cos(this.yaw) }
+    if (!mx && !mz) {   // neutral: back-step, or straight into a thrust
+      const s = (this.target as Enemy | null)?.atk?.perilous === 'thrust' ? 1 : -1
+      mx = Math.sin(this.yaw) * s; mz = Math.cos(this.yaw) * s
+    }
     const rel = Math.abs(angDiff(Math.atan2(mx, mz), this.target ? this.yawTo(this.target) : this.yaw))
     this.dodgeForward = rel < 0.9
     if (!this.target) this.yaw = Math.atan2(mx, mz)

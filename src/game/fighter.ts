@@ -59,7 +59,7 @@ export abstract class Fighter {
     const k = Math.exp(-7 * dt)
     let x = this.pos.x + (this.vel.x + this.push.x) * dt, z = this.pos.z + (this.vel.y + this.push.y) * dt
     this.push.multiplyScalar(k);
-    [x, z] = clampToPath(x, z)
+    if (this.state !== 'dead') [x, z] = clampToPath(x, z)   // corpses stay where they fell
     this.pos.set(x, groundHeight(x, z), z)
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw)
     this.rig.setMove(this.vel.x * c - this.vel.y * s, this.vel.x * s + this.vel.y * c)

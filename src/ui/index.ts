@@ -260,7 +260,7 @@ export function createUi(root: HTMLElement): Ui {
       const side = h('hw-death-side')
       if (canRise) side.append(h('hw-vow', h('hw-vow-han', '臨戰無退'), h('hw-vow-ko', h('', '임전무퇴'), h('', '싸움에 나아가 물러서지 않는다.'))))
       el.append(side)
-      const again = { label: '처음부터', run: onRestart }
+      const again = { label: '이 싸움을 처음부터', run: onRestart }
       openMenu(el, canRise ? [{ label: '다시 일어선다', run: onRise }, again] : [again], canRise ? 1.7 : 1.2)
       side.append(el.lastElementChild!)
     },

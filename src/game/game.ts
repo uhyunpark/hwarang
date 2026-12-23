@@ -33,8 +33,6 @@ export class Game {
   readonly cam = { dist: 24, shake: V(), focus: V() }
   camDist = 17
   inCombat = false
-  /** 0 = waiting on the first man, 1 = on the second */
-  standoffStep = 0
   paused = false
   private trauma = 0
   private hitstop = 0
@@ -63,7 +61,7 @@ export class Game {
   }
 
   private addRig(id: CharacterId) { const r = this.d.rig(id); if (id === 'gyebaek') r.root.scale.setScalar(1.14); this.d.scene.add(r.root); return r }
-  setPaused(p: boolean) { this.paused = p; this.d.ui.pause(p); this.audio.setMuted(p) }
+  setPaused(p: boolean) { this.paused = p; this.input.clear(); this.d.ui.pause(p); this.audio.setMuted(p) }
 
   // ---------- time ----------
   delay(s: number, f: () => void) { this.timers.push({ at: this.ctx.time + s, f }) }
@@ -288,7 +286,7 @@ export class Game {
     p.set('dead'); p.vel.set(0, 0)
     const spared = by.boss && !this.risen
     p.rig.hold(spared ? 'captured' : 'death')
-    this.audio.play('death'); this.audio.setMusic('silence'); this.slowmo(0.3, 1.2); this.d.post.setDesaturate(1); this.hint(null)
+    this.audio.play('death'); this.audio.setMusic('silence'); this.slowmo(0.3, 1.2); this.d.post.setDesaturate(1); this.hint(null); this.showHud(false)
     for (const e of this.enemies) if (e.state !== 'dead' && e.state !== 'script') { e.set('script'); e.rig.hold('locomotion') }
     try {
       await this.wait(1.5)
@@ -306,6 +304,7 @@ export class Game {
   private rise() {
     const p = this.player
     this.risen = true; this.stats.rises++
+    this.showHud(true)
     p.hp = p.maxHp * 0.6; p.posture = 0
     p.set('script'); p.rig.oneShot('getup', 1.1)
     this.audio.play('revive'); this.audio.play('bell'); this.shake(0.3)
@@ -389,9 +388,12 @@ export class Game {
     this.hint('적의 칼이 닿는 순간 <kbd>마우스 오른쪽</kbd> 또는 <kbd>K</kbd>로 튕겨낸다')
     await this.until(() => this.stats.deflects >= 2 || e.lethal || e.state === 'dead')
     if (e.state !== 'dead') this.hint('튕겨낼수록 적의 기세가 무너진다. <kbd>마우스 왼쪽</kbd> 또는 <kbd>J</kbd>로 벤다')
-    await this.until(() => e.lethal || e.state === 'dead')
-    if (e.state !== 'dead') this.hint('자세가 무너졌다. 다가가 <kbd>마우스 왼쪽</kbd> 또는 <kbd>J</kbd>로 끝낸다')
-    await this.until(() => e.state === 'dead')
+    while (e.state !== 'dead') {
+      await this.until(() => e.lethal || e.state === 'dead')
+      if (e.lethal) this.hint('자세가 무너졌다. 다가가 <kbd>마우스 왼쪽</kbd> 또는 <kbd>J</kbd>로 끝낸다')
+      await this.until(() => !e.lethal)
+      this.hint(null)
+    }
     this.hint(null)
     await this.wait(1.2)
     this.release()
@@ -401,11 +403,11 @@ export class Game {
 
   /** Hold attack; let go as the first man strikes. A second follows at once. */
   private async standoff() {
-    this.zone('standoff', 2); this.standoffStep = 0
+    this.zone('standoff', 2)
     const p = this.player, Z = CLEARING_B
     this.moodTo = 0.45; this.gust = 1
     const men = [this.spawn(SOLDIER, Z.x, Z.z - 0.8), this.spawn(SOLDIER, Z.x - 2.4, Z.z - 2.2), this.spawn(SPEARMAN, Z.x + 2.4, Z.z - 2)]
-    await this.until(() => this.inside(Z, 1.6) && p.state === 'free')
+    await this.until(() => this.inside(Z, 1.6) && p.state !== 'dead')
     seal.zone = Z; this.inCombat = true
     p.set('script'); for (const m of men) m.set('script')
     p.yaw = p.yawTo(men[0]); for (const m of men) m.yaw = m.yawTo(p)
@@ -413,21 +415,32 @@ export class Game {
     p.rig.hold('standoff', 0.4); this.input.take('attack')
     this.showHud(false)
     this.hint('<kbd>마우스 왼쪽</kbd> 또는 <kbd>J</kbd>를 누른 채 기다렸다가, 적이 베는 순간 놓는다')
-    await this.until(() => this.input.isHeld('attack'))
-    this.hint(null); this.audio.play('drum')
+    const held = () => this.input.isHeld('attack')
+    await this.wait(1)   // read the hint even if the button is already down
+    // Letting go before anyone moves only restarts the wait.
+    for (;;) {
+      await this.until(held)
+      this.audio.play('drum')
+      const calm = this.ctx.time + range(1.4, 2.8)
+      await this.until(() => this.ctx.time > calm || !held())
+      if (held()) break
+    }
+    this.hint(null)
 
     let ok = true
-    const early = this.ctx.time + range(1.4, 2.8)
-    await this.until(() => this.ctx.time > early || !this.input.isHeld('attack'))
-    if (!this.input.isHeld('attack')) ok = false
     for (let i = 0; i < 2 && ok; i++) {
-      const m = men[i], w = i ? 0.75 : 0.95
-      this.standoffStep = i; this.watch = m
-      m.startAttack({ ...SOLDIER.combos[0][0], windup: w, lunge: Math.max(1, m.dist(p) - 1.2) })
-      if (i) { this.input.clear() }   // second man: a fresh press on the strike
-      const pressed = () => (i ? this.input.isHeld('attack') : !this.input.isHeld('attack'))
-      await this.until(() => pressed() || m.strikeT > 0.05)
-      ok = pressed() && m.strikeT > (i ? -0.36 : -0.42)
+      const m = men[i]
+      this.watch = m
+      if (i) {
+        this.input.clear()
+        this.hint('다시 누르고, 적이 베는 순간 놓는다')
+        const patience = this.ctx.time + 2.5
+        await this.until(() => held() || this.ctx.time > patience)
+        await this.wait(0.25); this.hint(null)
+      }
+      m.startAttack({ ...SOLDIER.combos[0][0], windup: i ? 0.8 : 0.95, lunge: Math.max(1, m.dist(p) - 1.2) })
+      await this.until(() => !held() || m.strikeT > 0.05)
+      ok = !held() && m.strikeT > -0.45 && m.strikeT <= 0.05
       if (!ok) break
       this.stats.standoff++
       p.yaw = p.yawTo(m); p.rig.attack('iai', 0.05, 0.1, 0.5)

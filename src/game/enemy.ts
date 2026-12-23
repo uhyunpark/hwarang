@@ -49,7 +49,7 @@ export class Enemy extends Fighter {
   onHit(heavy: boolean) {
     this.hitsTaken++
     // The general does not flinch mid-swing; common soldiers do unless the blade is already coming down.
-    if (this.state === 'attack' && (this.boss || this.strikeT > -0.12)) return
+    if (this.state === 'attack' && (this.boss || this.strikeT > -0.35)) return
     this.stunFor = this.boss ? 0.26 : heavy ? 0.55 : 0.4
     this.set('hit'); this.rig.oneShot('hit', this.stunFor + 0.05)
   }
@@ -71,7 +71,8 @@ export class Enemy extends Fighter {
   private next() {
     const def = this.queue.shift()!
     this.startAttack(def)
-    if (def.perilous) { this.g.perilous(this); this.flash(0xff1a10, 1) }
+    // Warn half a second out, so answering on sight is on time.
+    if (def.perilous) this.g.delay(Math.max(0, def.windup - 0.5), () => { if (this.atk === def) { this.g.perilous(this); this.flash(0xff1a10, 1) } })
     this.g.delay(def.windup * 0.82, () => this.state === 'attack' && this.atk === def && this.g.audio.play(def.heavy || this.boss ? 'swingHeavy' : 'swing', { gain: 0.8 }))
   }
 

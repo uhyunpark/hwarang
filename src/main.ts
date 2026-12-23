@@ -4,8 +4,9 @@ import { createAudio } from './audio'
 import { CAMERA_DIR, CAMERA_FOV } from './contracts'
 import { createFx } from './fx'
 import { createPost } from './fx/post'
+import { Bot } from './game/bot'
 import { Game } from './game/game'
-import { DomInput } from './game/input'
+import { DomInput, Input } from './game/input'
 import { seed } from './game/rng'
 import { createUi } from './ui'
 import { createWorld } from './world'
@@ -23,7 +24,7 @@ const [rig, world] = await Promise.all([loadCharacters(), createWorld(renderer, 
 scene.add(world.group)
 const fx = createFx(renderer, scene, camera), post = createPost(renderer, scene, camera)
 const ui = createUi(document.querySelector('#ui')!)
-const input = new DomInput()
+const input = q.has('bot') ? new Input() : new DomInput()
 const v = new THREE.Vector3()
 if (q.has('seed')) seed(+q.get('seed')!)
 const game = new Game({
@@ -39,7 +40,9 @@ function resize() {
 }
 addEventListener('resize', resize); resize()
 
+const bot = q.has('bot') ? new Bot(game, input, +(q.get('bot') || 0.8)) : null
 function frame(dt: number) {
+  bot?.tick(dt)
   game.update(dt)
   camera.position.copy(game.cam.focus).addScaledVector(dir, game.cam.dist).add(game.cam.shake)
   camera.lookAt(v.copy(game.cam.focus).add(game.cam.shake))

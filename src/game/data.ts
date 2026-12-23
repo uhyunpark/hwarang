@@ -41,7 +41,7 @@ export const SPEARMAN: EnemyDef = {
   combos: [
     [A('slash2', 0.6, 0.16, 0.7, 14, 20, 3.0, 1.0)],
     [A('thrust', 0.85, 0.14, 0.9, 32, 0, 3.6, 2.4, { perilous: 'thrust', arc: 0.5 })],
-    [A('sweep', 0.8, 0.2, 0.9, 26, 0, 3.2, 1.0, { perilous: 'sweep', arc: 1.6 })],
+    [A('sweep', 0.8, 0.12, 0.9, 26, 0, 3.2, 1.0, { perilous: 'sweep', arc: 1.6 })],
   ],
 }
 export const GYEBAEK: EnemyDef = {
@@ -57,7 +57,7 @@ export const GYEBAEK_2: EnemyDef = {
   ...GYEBAEK, hp: 400, posture: 380, speed: 3.1, rest: [0.2, 0.65], guard: 0.8, counter: 0.6, regen: 11,
   combos: [
     [A('slash1', 0.5, 0.13, 0.1, 20, 20, 2.8, 2.0), A('slash2', 0.32, 0.13, 0.08, 20, 20, 2.8, 1.2), A('spin', 0.44, 0.22, 0.1, 24, 24, 3.0, 1.4, { arc: 3.2 }), A('slash3', 0.6, 0.15, 0.85, 32, 34, 3.0, 1.6, { heavy: true })],
-    [A('sweep', 0.78, 0.2, 0.25, 34, 0, 3.0, 1.2, { perilous: 'sweep', arc: 1.6 }), A('heavy', 0.7, 0.15, 0.85, 34, 38, 3.1, 2.2, { heavy: true })],
+    [A('sweep', 0.78, 0.12, 0.25, 34, 0, 3.0, 1.2, { perilous: 'sweep', arc: 1.6 }), A('heavy', 0.7, 0.15, 0.85, 34, 38, 3.1, 2.2, { heavy: true })],
     [A('heavy', 0.9, 0.16, 0.12, 36, 40, 3.1, 5.0, { heavy: true }), A('slash2', 0.42, 0.14, 0.7, 20, 22, 2.8, 1.2)],
     [A('slash2', 0.48, 0.13, 0.1, 18, 20, 2.8, 1.8), A('thrust', 0.72, 0.14, 0.95, 44, 0, 3.4, 3.4, { perilous: 'thrust', arc: 0.5 })],
     [A('slash1', 0.46, 0.13, 0.08, 18, 18, 2.8, 1.8), A('slash2', 0.28, 0.13, 0.08, 18, 18, 2.8, 1), A('slash1', 0.28, 0.13, 0.08, 18, 18, 2.8, 1), A('slash2', 0.28, 0.13, 0.75, 18, 18, 2.8, 1)],
