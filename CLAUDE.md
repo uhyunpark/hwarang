@@ -25,3 +25,9 @@ The bot is a proxy. Its boss time runs shorter than a human's, and it cannot jud
 ## Play by URL
 `?at=1` duel, `2` standoff, `3` Gyebaek, `4` Gyebaek second life. `?bot=0.8` autoplays. `?seed=5` fixes randomness.
 Console: `__hwarang.game`, `__hwarang.fps()`.
+
+## Commits
+One user prompt = one commit, on top of the previous one. Title and summary in English, Conventional Commits (`feat:`, `fix:`, `docs:` ...).
+The body ends with the prompt that caused the commit, verbatim, under `Prompt (YYYY-MM-DD HH:MM KST):`. The repo is public:
+replace secrets or personal details in a prompt with `[redacted]`. No empty commits: quote a
+prompt that only clarifies or steers, and changes no files itself, in the commit it belongs to, under `Follow-up prompt (...):`.
