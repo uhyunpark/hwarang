@@ -414,32 +414,37 @@ export class Game {
     this.audio.setMusic('tension'); this.d.post.setLetterbox(1); this.camDist = 13; this.gust = 1.7; this.watch = men[0]
     p.rig.hold('standoff', 0.4); this.input.take('attack')
     this.showHud(false)
-    this.hint('<kbd>마우스 왼쪽</kbd> 또는 <kbd>J</kbd>를 누른 채 기다렸다가, 적이 베는 순간 놓는다')
+    this.hint('<kbd>마우스 왼쪽</kbd> 또는 <kbd>J</kbd>를 꾹 누르고 있는다')
     const held = () => this.input.isHeld('attack')
     await this.wait(1)   // read the hint even if the button is already down
-    // Letting go before anyone moves only restarts the wait.
-    for (;;) {
-      await this.until(held)
-      this.audio.play('drum')
+    // Letting go before anyone moves restarts the wait. Three times, or never holding, and the men stop waiting: a plain fight.
+    let ready = false
+    for (let tries = 0; tries < 3 && !ready; tries++) {
+      const bored = this.ctx.time + 10
+      await this.until(() => held() || this.ctx.time > bored)
+      if (!held()) break
+      this.audio.play('drum'); this.hint('그대로 누르고 있다가, 적이 칼을 휘두르는 순간 뗀다')
       const calm = this.ctx.time + range(1.4, 2.8)
       await this.until(() => this.ctx.time > calm || !held())
-      if (held()) break
+      ready = held()
+      if (!ready) this.hint('너무 일찍 뗐다. <kbd>마우스 왼쪽</kbd> 또는 <kbd>J</kbd>를 떼지 말고 꾹 누르고 있는다')
     }
-    this.hint(null)
 
     let ok = true
-    for (let i = 0; i < 2 && ok; i++) {
+    for (let i = 0; i < 2 && ok && ready; i++) {
       const m = men[i]
       this.watch = m
       if (i) {
-        this.input.clear()
-        this.hint('다시 누르고, 적이 베는 순간 놓는다')
+        this.hint('한 명 더. 다시 꾹 누른다')
         const patience = this.ctx.time + 2.5
         await this.until(() => held() || this.ctx.time > patience)
-        await this.wait(0.25); this.hint(null)
+        await this.wait(0.25)
       }
       m.startAttack({ ...SOLDIER.combos[0][0], windup: i ? 0.8 : 0.95, lunge: Math.max(1, m.dist(p) - 1.2) })
+      await this.until(() => !held() || m.strikeT > -0.45)
+      if (held()) this.hint('지금 뗀다!')
       await this.until(() => !held() || m.strikeT > 0.05)
+      this.hint(null)
       ok = !held() && m.strikeT > -0.45 && m.strikeT <= 0.05
       if (!ok) break
       this.stats.standoff++
